@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Canteen Menu</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}"/>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+<header>
+    <div class="brand">🍽️ Canteen</div>
+    <div class="user">
+        Hello, <span th:text="${username}"></span> |
+        <a th:href="@{/orders}">📋 My Orders</a> |
+        <a th:href="@{/logout}">🚪 Logout</a>
+    </div>
+</header>
+
+<main>
+    <!-- Menu Items Grid -->
+    <section class="menu-grid">
+        <div class="menu-card" th:each="item : ${items}">
+            <div class="image-container">
+                <img th:src="@{${item.imageUrl}}"
+                     th:alt="${item.name} + ' Image'"
+                     loading="lazy"/>
+                <div class="image-overlay">
+                    <div class="quick-add-btn" th:attr="data-id=${item.id},data-name=${item.name},data-price=${item.price}">
+                        <span>+</span>
+                    </div>
+                </div>
+            </div>
+            <div class="card-content">
+                <h3 th:text="${item.name}">Food Name</h3>
+                <p th:text="${item.description}">Food Description</p>
+                <div class="price-section">
+                    <div class="price">₹ <span th:text="${item.price}">0</span></div>
+                    <div class="rating">
+                        <span class="stars">⭐⭐⭐⭐⭐</span>
+                        <span class="rating-text">4.5</span>
+                    </div>
+                </div>
+                <div class="controls">
+                    <div class="quantity-controls">
+                        <button class="qty-btn minus" type="button">-</button>
+                        <input type="number" min="1" value="1" class="qty" readonly/>
+                        <button class="qty-btn plus" type="button">+</button>
+                    </div>
+                    <button class="add-btn"
+                            th:attr="data-id=${item.id},data-name=${item.name},data-price=${item.price}">
+                        <span class="btn-text">Add to Cart</span>
+                        <span class="btn-icon">🛒</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Cart Sidebar -->
+    <aside class="cart">
+        <h3>Your Cart</h3>
+        <div id="cart-list">Cart is empty</div>
+        <div class="checkout">
+            <button id="checkout-btn">🛒 Place Order</button>
+            <button id="clear-cart-btn" class="clear-cart-btn">🗑️ Clear Cart</button>
+        </div>
+    </aside>
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const cartList = document.getElementById('cart-list');
+    const checkoutBtn = document.getElementById('checkout-btn');
+    const clearCartBtn = document.getElementById('clear-cart-btn');
+    
+    if (!cartList) {
+        console.warn("cart-list element not found in DOM.");
+        return;
+    }
+
+    // Load cart items on page load
+    loadCartItems();
+
+    // Attach listeners to all Add buttons
+    document.querySelectorAll('.add-btn, .quick-add-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+            try {
+                const menuId = btn.getAttribute('data-id');
+                if (!menuId) return alert('Menu id missing on button');
+
+                // Get quantity from input
+                const qtyInput = btn.closest('.menu-card').querySelector('.qty');
+                let qty = qtyInput ? parseInt(qtyInput.value || '1') : 1;
+                if (!qty || qty <= 0) { 
+                    alert('Please enter a valid quantity (>=1)'); 
+                    return; 
+                }
+
+                // Build request URL
+                const url = `/cart/add/${encodeURIComponent(menuId)}?quantity=${encodeURIComponent(qty)}`;
+
+                // Read CSRF token if present
+                const csrfMeta = document.querySelector('meta[name="_csrf"]');
+                const csrfHeaderMeta = document.querySelector('meta[name="_csrf_header"]');
+
+                const headers = {
+                    'Content-Type': 'application/json'
+                };
+                if (csrfMeta && csrfHeaderMeta) {
+                    const token = csrfMeta.getAttribute('content');
+                    const header = csrfHeaderMeta.getAttribute('content');
+                    headers[header] = token;
+                }
+
+                // Make POST request
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: headers
+                });
+
+                if (!resp.ok) {
+                    const text = await resp.text().catch(()=>'');
+                    console.error('Add-to-cart failed', resp.status, text);
+                    alert('Could not add to cart. Please try again.');
+                    return;
+                }
+
+                // Reload cart items
+                loadCartItems();
+                if (qtyInput) qtyInput.value = 1; // reset input to 1
+                
+                // Show success message
+                showMessage('Item added to cart!', 'success');
+            } catch (err) {
+                console.error('Error in add-button handler', err);
+                alert('Error adding to cart. Please try again.');
+            }
+        });
+    });
+
+    // Quantity control buttons
+    document.querySelectorAll('.qty-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const qtyInput = btn.parentElement.querySelector('.qty');
+            let currentQty = parseInt(qtyInput.value) || 1;
+            
+            if (btn.classList.contains('plus')) {
+                qtyInput.value = currentQty + 1;
+            } else if (btn.classList.contains('minus') && currentQty > 1) {
+                qtyInput.value = currentQty - 1;
+            }
+        });
+    });
+
+    // Checkout button handler
+    if (checkoutBtn) {
+        checkoutBtn.addEventListener('click', async () => {
+            try {
+                const resp = await fetch('/cart/checkout', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (resp.ok) {
+                    showMessage('Order placed successfully!', 'success');
+                    loadCartItems(); // Reload to show empty cart
+                } else {
+                    const text = await resp.text().catch(()=>'');
+                    alert('Could not place order: ' + text);
+                }
+            } catch (err) {
+                console.error('Error during checkout', err);
+                alert('Error placing order. Please try again.');
+            }
+        });
+    }
+
+    // Clear cart button handler
+    if (clearCartBtn) {
+        clearCartBtn.addEventListener('click', async () => {
+            if (confirm('Are you sure you want to clear your cart?')) {
+                try {
+                    const resp = await fetch('/cart/clear', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        }
+                    });
+
+                    if (resp.ok) {
+                        showMessage('Cart cleared!', 'info');
+                        loadCartItems();
+                    } else {
+                        alert('Could not clear cart. Please try again.');
+                    }
+                } catch (err) {
+                    console.error('Error clearing cart', err);
+                    alert('Error clearing cart. Please try again.');
+                }
+            }
+        });
+    }
+
+    // Load cart items from server
+    async function loadCartItems() {
+        try {
+            const resp = await fetch('/cart/items');
+            if (resp.ok) {
+                const items = await resp.json();
+                console.log('Cart items loaded:', items); // Debug log
+                renderCart(items);
+            } else {
+                console.error('Failed to load cart items:', resp.status, resp.statusText);
+                cartList.innerHTML = `
+                    <div style="text-align: center; color: #e74c3c; padding: 20px;">
+                        <div style="font-size: 16px; font-weight: 500;">Error loading cart</div>
+                        <div style="font-size: 14px; margin-top: 8px;">Please refresh the page</div>
+                    </div>
+                `;
+            }
+        } catch (err) {
+            console.error('Error loading cart items', err);
+            cartList.innerHTML = `
+                <div style="text-align: center; color: #e74c3c; padding: 20px;">
+                    <div style="font-size: 16px; font-weight: 500;">Error loading cart</div>
+                    <div style="font-size: 14px; margin-top: 8px;">Please check your connection</div>
+                </div>
+            `;
+        }
+    }
+
+    // Render cart items
+    function renderCart(items) {
+        if (!cartList) return;
+        
+        cartList.innerHTML = '';
+        if (!items || items.length === 0) {
+            cartList.innerHTML = `
+                <div style="text-align: center; color: #718096; padding: 40px 20px;">
+                    <div style="font-size: 48px; margin-bottom: 16px;">🛒</div>
+                    <div style="font-size: 16px; font-weight: 500;">Your cart is empty</div>
+                    <div style="font-size: 14px; margin-top: 8px;">Add some delicious items to get started!</div>
+                </div>
+            `;
+            return;
+        }
+
+        let total = 0;
+        items.forEach(item => {
+            const itemTotal = item.menuItem.price * item.quantity;
+            total += itemTotal;
+            
+            const div = document.createElement('div');
+            div.className = 'cart-item';
+            div.innerHTML = `
+                <div class="cart-item-name">${item.menuItem.name}</div>
+                <div class="cart-item-details">
+                    <span>₹${item.menuItem.price} x ${item.quantity}</span>
+                    <span style="font-weight: 600; color: #27ae60;">₹${itemTotal.toFixed(2)}</span>
+                </div>
+            `;
+            cartList.appendChild(div);
+        });
+
+        // Add total section
+        const totalSection = document.createElement('div');
+        totalSection.className = 'cart-total';
+        totalSection.innerHTML = `
+            <div class="cart-total-label">Total Amount</div>
+            <div class="cart-total-amount">₹${total.toFixed(2)}</div>
+        `;
+        cartList.appendChild(totalSection);
+    }
+
+    // Show message to user
+    function showMessage(message, type = 'info') {
+        // Create a simple toast notification
+        const toast = document.createElement('div');
+        toast.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            border-radius: 4px;
+            color: white;
+            font-weight: bold;
+            z-index: 1000;
+            transition: opacity 0.3s;
+        `;
+        
+        switch(type) {
+            case 'success':
+                toast.style.background = '#27ae60';
+                break;
+            case 'error':
+                toast.style.background = '#e74c3c';
+                break;
+            default:
+                toast.style.background = '#3498db';
+        }
+        
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            setTimeout(() => document.body.removeChild(toast), 300);
+        }, 3000);
+    }
+});
+</script>
+
+</body>
+</html>

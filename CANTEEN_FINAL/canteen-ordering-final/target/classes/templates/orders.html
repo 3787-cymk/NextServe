@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>My Orders - Canteen</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .brand {
+            font-size: 28px;
+            font-weight: bold;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .user a {
+            color: #667eea;
+            text-decoration: none;
+            margin-left: 15px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+        
+        .user a:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+        }
+        
+        main {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+        
+        .orders-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .orders-header h1 {
+            color: white;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .orders-header p {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 1.1rem;
+        }
+        
+        .no-orders {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 60px 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        .no-orders h3 {
+            color: #667eea;
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+        }
+        
+        .no-orders p {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        
+        .no-orders a {
+            display: inline-block;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 12px 30px;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: 600;
+            transition: transform 0.3s ease;
+        }
+        
+        .no-orders a:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .orders-grid {
+            display: grid;
+            gap: 25px;
+        }
+        
+        .order-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .order-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+        }
+        
+        .order-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        .order-head h3 {
+            color: #333;
+            font-size: 1.4rem;
+            margin: 0;
+        }
+        
+        .status {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .status.PLACED {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+        
+        .status.CART {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+        
+        .order-info {
+            margin-bottom: 20px;
+        }
+        
+        .order-info p {
+            color: #666;
+            margin: 5px 0;
+            font-size: 0.95rem;
+        }
+        
+        .order-items {
+            margin-bottom: 20px;
+        }
+        
+        .order-items h4 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+        
+        .order-items ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        
+        .order-items li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 15px;
+            margin-bottom: 8px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .order-items li:last-child {
+            margin-bottom: 0;
+        }
+        
+        .item-name {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .item-details {
+            color: #666;
+            font-size: 0.9rem;
+        }
+        
+        .order-total {
+            text-align: right;
+            padding-top: 15px;
+            border-top: 2px solid #f0f0f0;
+        }
+        
+        .order-total .total-label {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .order-total .total-amount {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #27ae60;
+            margin-left: 10px;
+        }
+        
+        .actions {
+            margin-top: 20px;
+            text-align: right;
+        }
+        
+        .actions button {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .actions button:hover {
+            background: #c0392b;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="brand">🍽️ Canteen</div>
+        <div class="user">
+            <a th:href="@{/menu}">📋 Menu</a>
+            <a th:href="@{/logout}">🚪 Logout</a>
+        </div>
+    </header>
+
+    <main>
+        <div class="orders-header">
+            <h1>Your Orders</h1>
+            <p>Track your order history and status</p>
+        </div>
+        
+        <div th:if="${orders == null or orders.size() == 0}" class="no-orders">
+            <h3>No orders yet</h3>
+            <p>You haven't placed any orders yet. Start by browsing our delicious menu!</p>
+            <a th:href="@{/menu}">Browse Menu</a>
+        </div>
+        
+        <div th:if="${orders != null and orders.size() > 0}" class="orders-grid">
+            <div th:each="order : ${orders}" class="order-card">
+                <div class="order-head">
+                    <h3>Order #[[${order.id}]]</h3>
+                    <div class="status" th:class="${order.status}">[[${order.status}]]</div>
+                </div>
+                
+                <div class="order-info">
+                    <p><strong>Customer:</strong> [[${order.customerName}]]</p>
+                    <p><strong>Placed:</strong> <span th:text="${#temporals.format(order.createdAt, 'MMM dd, yyyy HH:mm')}"></span></p>
+                </div>
+                
+                <div class="order-items" th:if="${order.items != null and order.items.size() > 0}">
+                    <h4>Items Ordered:</h4>
+                    <ul>
+                        <li th:each="item : ${order.items}">
+                            <span class="item-name" th:text="${item.menuItem.name}">Item Name</span>
+                            <span class="item-details">
+                                x <span th:text="${item.quantity}">1</span> — 
+                                ₹<span th:text="${#numbers.formatDecimal(item.menuItem.price * item.quantity, 1, 2)}">0.00</span>
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+                
+                <div class="order-total">
+                    <span class="total-label">Total:</span>
+                    <span class="total-amount">₹<span th:text="${#numbers.formatDecimal(order.total, 1, 2)}">0.00</span></span>
+                </div>
+                
+                <div th:if="${order.status == 'PLACED'}" class="actions">
+                    <form th:action="@{'/orders/' + ${order.id} + '/cancel'}" method="post" style="display:inline;">
+                        <button type="submit">Cancel Order</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>
